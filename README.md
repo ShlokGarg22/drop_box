@@ -1,36 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Private Drop Box
 
-## Getting Started
+A secure, password-protected multi-user dropbox app built with Next.js, Tailwind CSS, and Supabase.
 
-First, run the development server:
+## 🚀 Features
+- **Password Protection**: Simple shared password access.
+- **User Selection**: Choose from a predefined list of users.
+- **Private Inbox**: Users only see their history.
+- **File Upload & Messaging**: Send text and files easily.
+- **Modern UI**: Clean, responsive interface with loading states.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 🛠 Setup
+
+### 1. Supabase Setup
+Create a new Supabase project and run the following SQL in the SQL Editor:
+
+```sql
+-- --- RESET (Optional: Clears all data) ---
+drop table if exists drops;
+drop table if exists users;
+-- -----------------------------------------
+
+-- 1. Create the users table
+create table users (
+  id uuid default gen_random_uuid() primary key,
+  username text unique not null,
+  password text not null,  -- Storing plain text for this demo. Use hashing in production!
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 2. Create the drops table
+create table drops (
+  id uuid default gen_random_uuid() primary key,
+  username text not null references users(username), -- Link to users table
+  message text,
+  file_urls text[], -- Array of file URLs (Multiple files support)
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- (If you already created the table, run this to add the column):
+-- alter table drops add column file_urls text[];
+
+
+-- 3. Storage Policies
+drop policy if exists "Allow public uploads" on storage.objects;
+drop policy if exists "Allow public read" on storage.objects;
+
+create policy "Allow public uploads"
+on storage.objects for insert
+with check ( bucket_id = 'files' );
+
+create policy "Allow public read"
+on storage.objects for select
+using ( bucket_id = 'files' );
+```
+  file_url text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- Enable Row Level Security (RLS) is optional for this simple app, 
+-- but strictly speaking we are using client-side logic.
+-- If you want to enforce security, enable RLS and create policies.
+
+-- 3. Create storage bucket
+insert into storage.buckets (id, name, public) values ('files', 'files', true);
+
+
+-- Storage Policy (Allow public uploads for simplicity/anon key)
+create policy "Allow public uploads"
+on storage.objects for insert
+with check ( bucket_id = 'files' );
+
+create policy "Allow public read"
+on storage.objects for select
+using ( bucket_id = 'files' );
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Environment Config
+Edit `.env.local` and fill in your details:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_APP_PASSWORD=your-secret-password
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. User List
+Open `app/page.tsx` and edit the `USERS` array to match your desired usernames:
+```typescript
+const USERS = ['Alice', 'Bob', 'Charlie', 'Dave']
+```
 
-## Learn More
+## 🏃‍♂️ Run Locally
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 🌍 Deploy
+Deploy easily to Vercel or Netlify.
+1. Push to GitHub.
+2. Import project in Vercel.
+3. Add the Environment Variables (`NEXT_PUBLIC_...`) in the Vercel dashboard.
+4. Deploy!
